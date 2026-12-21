@@ -49,6 +49,9 @@ final class LicenseManager: ObservableObject {
     }
 
     private static func computeState(keychain: LicenseKeychain, deviceHash: String) -> LicenseState {
+#if DEBUG
+        if let simulated = debugSimulatedState() { return simulated }
+#endif
         var hasValidToken = false
         var hasExpiredLicense = false
         var masked: String?
@@ -77,6 +80,23 @@ final class LicenseManager: ObservableObject {
             maskedKey: masked
         )
     }
+
+#if DEBUG
+    /// `defaults write com.yanlongchen.folderbeacon FolderBeacon.license.debugSimulate <value>`
+    /// forces a license state without touching Keychain markers. Values:
+    /// `trialExpired`, `trial`, `trialLastDay`, `verificationRequired`, `licensed`, `legacy`.
+    private static func debugSimulatedState() -> LicenseState? {
+        switch UserDefaults.standard.string(forKey: "FolderBeacon.license.debugSimulate") {
+        case "trialExpired": return .trialExpired
+        case "trial": return .trial(endsAt: .now.addingTimeInterval(LicensePolicy.trialLength))
+        case "trialLastDay": return .trial(endsAt: .now.addingTimeInterval(3600))
+        case "verificationRequired": return .verificationRequired
+        case "licensed": return .licensed(maskedKey: "FBABCDE-•••••-•••••-VWXYZ")
+        case "legacy": return .legacy
+        default: return nil
+        }
+    }
+#endif
 
     func activate(key rawKey: String) async throws {
         guard LicenseConfiguration.isConfigured, let baseURL = LicenseConfiguration.apiBaseURL else {
