@@ -69,6 +69,18 @@ struct LicensePolicyTests {
         check(wrongModeToken, .wrongMode, "wrong mode token")
         check(tamperedToken, .invalidSignature, "tampered token")
         check("garbage", .malformed, "malformed token")
+
+        // Keychain/UserDefaults fallback decisions
+        let trueData = try? JSONEncoder().encode(true)
+        expect(LicenseKeychain.resolve(.found(trueData!), mirror: { true }, decode: { (try? JSONDecoder().decode(Bool.self, from: $0)) ?? false }) == true, "keychain value wins over mirror")
+        expect(LicenseKeychain.resolve(.notFound, mirror: { true }, decode: { _ in true }) == nil, "notFound ignores planted mirror")
+        expect(LicenseKeychain.resolve(.failed(errSecUnimplemented), mirror: { true }, decode: { _ in false }) == true, "keychain failure falls back to mirror")
+        expect(LicenseKeychain.resolve(.failed(errSecUnimplemented), mirror: { Bool?.none }, decode: { _ in true }) == nil, "failure with empty mirror is nil")
+        // A Keychain trial marker defeats any legacy claim, planted or not
+        expect(LicenseKeychain.isLegacy(trial: .found(Data()), legacy: .found(trueData!), mirror: { true }) == false, "trial marker defeats legacy")
+        expect(LicenseKeychain.isLegacy(trial: .notFound, legacy: .found(trueData!), mirror: { false }) == true, "keychain legacy honored")
+        expect(LicenseKeychain.isLegacy(trial: .notFound, legacy: .notFound, mirror: { true }) == false, "planted legacy mirror ignored on notFound")
+        expect(LicenseKeychain.isLegacy(trial: .failed(errSecUnimplemented), legacy: .failed(errSecUnimplemented), mirror: { true }) == true, "legacy mirror used on failure")
         print("PASS: license policy matrix and token verification")
     }
 }
