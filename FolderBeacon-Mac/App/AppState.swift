@@ -24,9 +24,11 @@ final class AppState: ObservableObject {
     private(set) var quickPanelShouldFocusSearch = false
 
     let autoShowPolicy = AutoShowPolicy()
+    let license = LicenseManager()
     var showSettingsWindow: ((SettingsPage) -> Void)?
     var exclusionFeedback: ((AppException) -> Void)?
     private var autoShowSubscription: AnyCancellable?
+    private var licenseSubscription: AnyCancellable?
     private var presentation = PanelPresentationState()
 
     let targetTracker = TargetAppTracker()
@@ -88,6 +90,8 @@ final class AppState: ObservableObject {
         autoShowSubscription = autoShowPolicy.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.applyAutoShowPolicy() }
         }
+        licenseSubscription = license.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        license.start()
         configureFilePanelDetector()
         filePanelDetector.start()
         folderIndex.diagnostic = { [weak self] in self?.log($0) }
@@ -127,6 +131,10 @@ final class AppState: ObservableObject {
     }
 
     func showQuickPanel() {
+        guard license.state.isUnlocked else {
+            showSettingsWindow?(.license)
+            return
+        }
         filePanelDetector.refreshForManualInvocation(protectOwnPanel: quickPanel.isKey)
         if quickPanel.isVisible {
             if isFileDialogActive { presentation.manualOpen(); quickPanel.focus() }
@@ -390,6 +398,7 @@ final class AppState: ObservableObject {
             // The detector may reacquire the same AX window after a transient focus change.
             let sameWindow = previous.map { $0.sourcePID == context.sourcePID && CFEqual($0.window, context.window) } ?? false
             let shouldShow = self.presentation.detected(sameWindow: sameWindow, allowed: self.autoShowPolicy.allows(context.targetApplication.bundleIdentifier))
+                && self.license.state.isUnlocked
             if !sameWindow { self.quickPanelSessionGeneration &+= 1 }
             self.activeFilePanelSession = context
             self.targetContext = TargetApplicationContext(
