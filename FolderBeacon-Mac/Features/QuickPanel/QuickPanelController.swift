@@ -70,7 +70,7 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         if activating { panel.makeKeyAndOrderFront(nil) }
         else { panel.orderFrontRegardless() }
         state?.setQuickPanelSearchFocus(activating)
-        if !isVisible { state?.capturePanelEvent(.panelOpened) }
+        if !isVisible { state?.capturePanelOpened() }
         isVisible = true
         // A panel attached to an Open/Save sheet is persistent for the sheet's
         // lifetime. In Finder mode it keeps the usual transient behaviour.
@@ -89,7 +89,7 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
     }
 
     func hide() {
-        if isVisible { state?.capturePanelEvent(.panelClosed) }
+        if isVisible { state?.capturePanelClosed() }
         state?.resetSearchUsage()
         panel.orderOut(nil)
         state?.setQuickPanelSearchFocus(false)

@@ -21,12 +21,14 @@ struct QuickPanelView: View {
         self.projects = projects
         self.movePanel = movePanel
         _sessionRecentFolders = State(initialValue: state.recentStore.entries)
-        _searchModel = StateObject(wrappedValue: QuickPanelSearchModel(service: state.folderSearch))
+        let model = QuickPanelSearchModel(service: state.folderSearch)
+        model.onResponse = { response in state.recordSearchResponse(response) }
+        _searchModel = StateObject(wrappedValue: model)
     }
 
     private struct FolderResult: Identifiable, Hashable {
         let id: String; let name: String; let url: URL; let kind: Kind
-        enum Kind { case path, current, finder, favorite, recent, localIndex }
+        enum Kind: String { case path, current, finder, favorite, recent, localIndex = "local_index" }
     }
 
     private var searchableResults: [FolderResult] {
@@ -198,7 +200,7 @@ struct QuickPanelView: View {
 
     private func resultRows(_ rows: [FolderResult]) -> some View {
         ForEach(rows) { row in
-            Button { keyboardScrollTarget = nil; selectedResultID = row.id; open(row) } label: {
+            Button { keyboardScrollTarget = nil; selectedResultID = row.id; open(row, via: "click") } label: {
                 HStack(spacing: 10) {
                     Image(systemName: row.kind == .favorite ? "star.fill" : "folder.fill").foregroundStyle(row.kind == .favorite ? .yellow : .accentColor).frame(width: 18)
                     VStack(alignment: .leading, spacing: 2) {
@@ -225,8 +227,8 @@ struct QuickPanelView: View {
         }
         keyboardScrollTarget = selectedResultID
     }
-    private func openSelection() { guard let selectedResultID, let row = results.first(where: { $0.id == selectedResultID }) else { return }; open(row) }
-    private func open(_ row: FolderResult) { state.navigateFromQuickPanel(to: row.url) }
+    private func openSelection() { guard let selectedResultID, let row = results.first(where: { $0.id == selectedResultID }) else { return }; open(row, via: "enter") }
+    private func open(_ row: FolderResult, via: String) { state.navigateFromQuickPanel(to: row.url, resultKind: row.kind.rawValue, via: via) }
 
     private func searchScore(_ result: FolderResult, query: String) -> Int {
         let name = result.name.lowercased()

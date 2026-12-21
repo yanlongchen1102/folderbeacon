@@ -72,7 +72,7 @@ struct SearchScopeSettingsView: View {
                 Button(row.isPaused ? L10n.string("Resume Indexing") : L10n.string("Pause Indexing")) { row.isPaused ? state.folderIndex.resumeRoot(row.id) : state.folderIndex.pauseRoot(row.id) }
                 Button(L10n.string("Rescan Now")) { state.folderIndex.rescanRoot(row.id) }
                 Divider()
-                Button(L10n.string("Remove Search Folder"), role: .destructive) { Task { try? await state.folderIndex.removeRoot(row.id) } }
+                Button(L10n.string("Remove Search Folder"), role: .destructive) { Task { do { try await state.folderIndex.removeRoot(row.id); UsageAnalytics.capture(.searchRootRemoved) } catch {} } }
             } label: {
                 Image(systemName: "ellipsis.circle").imageScale(.large)
             }

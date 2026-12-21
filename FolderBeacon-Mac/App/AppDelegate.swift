@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         languageObserver = NotificationCenter.default.addObserver(forName: .appLanguageDidChange, object: nil, queue: .main) { [weak self] _ in
             self?.configureMenuBar()
         }
+        UsageAnalytics.recordAppLaunched(accessibilityTrusted: AccessibilityPermissionManager.isTrusted)
         state.start()
         let onboardingKey = "FolderBeacon.didShowGettingStarted.v1"
         if !UserDefaults.standard.bool(forKey: onboardingKey) || !AccessibilityPermissionManager.isTrusted {
@@ -100,12 +101,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc private func undoExclusion() {
         guard let app = lastExcludedApp else { return }
-        state.autoShowPolicy.remove(app.id)
+        if state.autoShowPolicy.remove(app.id) {
+            UsageAnalytics.capture(.exclusionRemoved, useApp: UsageAnalytics.appLabel(bundleIdentifier: app.id), properties: ["source": "menu"])
+        }
         lastExcludedApp = nil
         configureMenuBar()
     }
 
     @objc private func enableAutomaticPopup() {
+        UsageAnalytics.capture(.menuEnablePopup)
         showAppWindow(page: .permissions)
     }
 
@@ -120,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     @objc private func contactSupport() {
+        UsageAnalytics.capture(.contactSupport)
         NSWorkspace.shared.open(SupportContact.mailURL)
     }
 
@@ -162,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc private func showFolderPanel() {
         UsageAnalytics.capture(.menuSearch)
-        state.showQuickPanel()
+        state.showQuickPanel(trigger: .menu)
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
