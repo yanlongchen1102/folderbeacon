@@ -39,7 +39,7 @@ final class AppState: ObservableObject {
     private lazy var navigator = FilePanelNavigator(diagnostics: log)
     private lazy var quickPanel = QuickPanelController(state: self)
     private lazy var hotkey = GlobalHotkeyManager(
-        handler: { [weak self] in self?.showQuickPanel() },
+        handler: { [weak self] in self?.showQuickPanel(trigger: .hotkey) },
         registrationResult: { [weak self] message in
             self?.globalShortcutStatus = message
             self?.log(message)
@@ -51,12 +51,22 @@ final class AppState: ObservableObject {
     private var navigationTask: Task<Void, Never>?
     private var finderLookupGeneration = UUID()
     private var hasCountedSearch = false
+    private var hasCountedNoResults = false
     // Snapshot the host app for the panel session; focusing our panel must not change it.
     private var panelUseApp = "unknown"
+    private var panelTrigger: UsageAnalytics.PanelTrigger = .manual
 
-    func capturePanelEvent(_ event: UsageAnalytics.Event) {
-        UsageAnalytics.capture(event, useApp: panelUseApp)
+    func capturePanelEvent(_ event: UsageAnalytics.Event, properties: [String: Any] = [:]) {
+        UsageAnalytics.capture(event, useApp: panelUseApp, properties: properties)
     }
+
+    func capturePanelOpened() {
+        let trigger = panelTrigger.rawValue
+        let isFirst = UsageAnalytics.recordMilestone(.panelShown, useApp: panelUseApp, properties: ["trigger": trigger])
+        UsageAnalytics.capture(.panelOpened, useApp: panelUseApp, properties: ["trigger": trigger, "is_first": isFirst])
+    }
+
+    func capturePanelClosed() { capturePanelEvent(.panelClosed) }
 
     func recordSearchUsage(isEmpty: Bool) {
         if isEmpty { hasCountedSearch = false; return }
@@ -65,7 +75,17 @@ final class AppState: ObservableObject {
         capturePanelEvent(.searchUsed)
     }
 
-    func resetSearchUsage() { hasCountedSearch = false }
+    /// Counts at most one empty search response per panel session.
+    func recordSearchResponse(_ response: FolderSearchResponse) {
+        guard !hasCountedNoResults, response.results.isEmpty else { return }
+        hasCountedNoResults = true
+        capturePanelEvent(.searchNoResults, properties: [
+            "configured_root_count": response.configuredRootCount,
+            "is_indexing": response.isIndexing
+        ])
+    }
+
+    func resetSearchUsage() { hasCountedSearch = false; hasCountedNoResults = false }
 
     var targetDescription: String {
         guard let targetContext else { return "No app captured" }
@@ -106,17 +126,21 @@ final class AppState: ObservableObject {
     }
 
     func openAccessibilitySettings() {
+        UsageAnalytics.capture(.permissionSettingsOpened, properties: ["pane": "Privacy_Accessibility"])
         AccessibilityPermissionManager.openSettings()
     }
 
     func refreshAccessibilityState() {
         let trusted = AccessibilityPermissionManager.isTrusted
+        if trusted { UsageAnalytics.recordMilestone(.permissionAccessibility) }
         guard isAccessibilityTrusted != trusted else { return }
         isAccessibilityTrusted = trusted
         if trusted {
+            UsageAnalytics.capture(.accessibilityGranted)
             filePanelDetector.start()
             log("Accessibility permission enabled; automatic detection started")
         } else {
+            UsageAnalytics.capture(.accessibilityRevoked)
             navigationTask?.cancel()
             filePanelDetector.stop()
             clearFilePanelSession(hideAutomaticPanel: true)
@@ -130,7 +154,8 @@ final class AppState: ObservableObject {
         else { log("Could not capture a target application") }
     }
 
-    func showQuickPanel() {
+    func showQuickPanel(trigger: UsageAnalytics.PanelTrigger) {
+        panelTrigger = trigger
         guard license.state.isUnlocked else {
             showSettingsWindow?(.license)
             return
@@ -156,7 +181,7 @@ final class AppState: ObservableObject {
 
     func tryNow() {
         NSApp.hide(nil)
-        showQuickPanel()
+        showQuickPanel(trigger: .manual)
     }
 
     func dismissQuickPanel() {
@@ -186,7 +211,7 @@ final class AppState: ObservableObject {
         navigationTask?.cancel()
         navigationTask = nil
         presentation.dismiss()
-        autoShowPolicy.add(app)
+        if autoShowPolicy.add(app) { capturePanelEvent(.appExcluded, properties: ["source": "panel"]) }
         quickPanel.hide()
         exclusionFeedback?(app)
     }
@@ -199,13 +224,14 @@ final class AppState: ObservableObject {
 
     func updateGlobalShortcut(_ shortcut: GlobalShortcut) {
         guard hotkey.update(shortcut: shortcut) else { return }
+        UsageAnalytics.capture(.shortcutChanged)
         globalShortcut = shortcut
         globalShortcut.save()
         globalShortcutStatus = "Shortcut updated to \(shortcut.displayText)"
         log(globalShortcutStatus)
     }
 
-    func navigate(to folder: URL) {
+    func navigate(to folder: URL, resultKind: String) {
         guard let session = activeFilePanelSession else {
             log("Navigation refused: no verified file-panel session")
             return
@@ -215,6 +241,7 @@ final class AppState: ObservableObject {
             guard let self else { return }
             do {
                 try await navigator.navigate(to: folder, session: session, timing: timing)
+                self.recordNavigationSucceeded(resultKind: resultKind, destination: "file_dialog")
                 guard !Task.isCancelled, self.activeFilePanelSession?.id == session.id, self.quickPanel.isVisible else { return }
                 recentStore.record(folder)
                 log("Navigation completed")
@@ -224,22 +251,37 @@ final class AppState: ObservableObject {
             } catch is CancellationError {
                 log("Navigation cancelled")
             } catch {
+                self.capturePanelEvent(.navigationFailed, properties: ["reason": "error"])
                 log("Navigation failed: \(error.localizedDescription)")
             }
             if self.activeFilePanelSession?.id == session.id { self.navigationTask = nil }
         }
     }
 
-    func navigateFromQuickPanel(to folder: URL) {
-        capturePanelEvent(.folderSelected)
+    /// A completed folder jump is the activation goal; the milestone is sent
+    /// once per install and mirrored on the recurring success event.
+    private func recordNavigationSucceeded(resultKind: String, destination: String) {
+        let isFirst = UsageAnalytics.recordMilestone(.effectiveUse, useApp: panelUseApp,
+            properties: ["result_kind": resultKind, "destination": destination])
+        capturePanelEvent(.navigationSucceeded, properties: [
+            "result_kind": resultKind,
+            "destination": destination,
+            "is_first": isFirst
+        ])
+    }
+
+    func navigateFromQuickPanel(to folder: URL, resultKind: String, via: String) {
+        capturePanelEvent(.folderSelected, properties: ["result_kind": resultKind, "via": via])
         var isDirectory = ObjCBool(false)
         guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            capturePanelEvent(.navigationFailed, properties: ["reason": "folder_missing"])
             log("Navigation refused: folder moved or deleted: \(folder.path)")
             return
         }
         if isFileDialogActive {
             filePanelDetector.refreshForManualInvocation(protectOwnPanel: quickPanel.isKey)
             guard isFileDialogActive, targetContext != nil else {
+                capturePanelEvent(.navigationFailed, properties: ["reason": "session_invalid"])
                 log("Navigation refused: file-panel session is no longer valid")
                 return
             }
@@ -248,13 +290,18 @@ final class AppState: ObservableObject {
             let shieldDuration = max(1.5, Double(timing.activateDelay + timing.goToFolderDelay + timing.inputDelay) / 1_000 + 1.0)
             filePanelDetector.suppressDismissals(for: shieldDuration)
             quickPanel.releaseKeyboardFocus()
-            navigate(to: folder)
+            navigate(to: folder, resultKind: resultKind)
         } else {
             quickPanel.hide()
             presentation.dismiss()
-            NSWorkspace.shared.open(folder)
-            recentStore.record(folder)
-            log("Opened in Finder: \(folder.path)")
+            if NSWorkspace.shared.open(folder) {
+                recentStore.record(folder)
+                recordNavigationSucceeded(resultKind: resultKind, destination: "finder")
+                log("Opened in Finder: \(folder.path)")
+            } else {
+                capturePanelEvent(.navigationFailed, properties: ["reason": "open_failed"])
+                log("Could not open folder in Finder: \(folder.path)")
+            }
         }
     }
 
@@ -281,6 +328,7 @@ final class AppState: ObservableObject {
                 guard let self, self.finderLookupGeneration == generation else { return }
                 switch result {
                 case .success(let query):
+                    UsageAnalytics.recordMilestone(.permissionFinder)
                     self.finderFolders = query.folders
                     self.isFinderAccessAvailable = true
                     self.finderLookupStatus = query.folders.isEmpty ? "Finder is available, but has no open folder windows." : "Found \(query.folders.count) Finder folder window(s)."
@@ -300,6 +348,13 @@ final class AppState: ObservableObject {
             let granted = FinderAutomationDiagnostics.permissionStatus(prompt: false) == noErr
             DispatchQueue.main.async {
                 guard let self else { return }
+                if granted {
+                    UsageAnalytics.recordMilestone(.permissionFinder)
+                    // Only a change observed after the first check counts as a grant.
+                    if !self.isFinderAccessAvailable, self.isFinderPermissionChecked {
+                        UsageAnalytics.capture(.finderGranted)
+                    }
+                }
                 self.isFinderAccessAvailable = granted
                 self.isFinderPermissionChecked = true
                 if !granted { self.finderFolders = [] }
@@ -318,6 +373,10 @@ final class AppState: ObservableObject {
                 if let count = result.windowCount { message += "; Finder windows: \(count)" }
                 if let scriptError = result.scriptError { message += "; AppleScript error: \(scriptError)" }
                 self.automationTestStatus = message
+                if result.permissionStatus == noErr {
+                    UsageAnalytics.recordMilestone(.permissionFinder)
+                    if !self.isFinderAccessAvailable { UsageAnalytics.capture(.finderGranted) }
+                }
                 self.isFinderAccessAvailable = result.permissionStatus == noErr
                 self.isFinderPermissionChecked = true
                 self.finderPermissionMessage = result.permissionStatus == noErr
@@ -350,7 +409,9 @@ final class AppState: ObservableObject {
         picker.allowsMultipleSelection = false
         picker.prompt = L10n.string("Add Favorite")
         if picker.runModal() == .OK, let url = picker.url {
+            let count = projectStore.folders.count
             projectStore.add(url: url)
+            if projectStore.folders.count > count { UsageAnalytics.capture(.favoriteAdded) }
             log("Added favorite: \(url.path)")
         }
     }
@@ -364,8 +425,10 @@ final class AppState: ObservableObject {
         picker.prompt = L10n.string("Add Folder")
         guard picker.runModal() == .OK, let url = picker.url else { return }
         Task { [weak self] in
-            do { _ = try await self?.folderIndex.addRoot(url) }
-            catch { self?.log("Could not add search root: \(error.localizedDescription)") }
+            do {
+                _ = try await self?.folderIndex.addRoot(url)
+                UsageAnalytics.capture(.searchRootAdded)
+            } catch { self?.log("Could not add search root: \(error.localizedDescription)") }
         }
     }
 
@@ -397,7 +460,8 @@ final class AppState: ObservableObject {
             let previous = self.activeFilePanelSession
             // The detector may reacquire the same AX window after a transient focus change.
             let sameWindow = previous.map { $0.sourcePID == context.sourcePID && CFEqual($0.window, context.window) } ?? false
-            let shouldShow = self.presentation.detected(sameWindow: sameWindow, allowed: self.autoShowPolicy.allows(context.targetApplication.bundleIdentifier))
+            let allowed = self.autoShowPolicy.allows(context.targetApplication.bundleIdentifier)
+            let shouldShow = self.presentation.detected(sameWindow: sameWindow, allowed: allowed)
                 && self.license.state.isUnlocked
             if !sameWindow { self.quickPanelSessionGeneration &+= 1 }
             self.activeFilePanelSession = context
@@ -411,8 +475,14 @@ final class AppState: ObservableObject {
             self.isFileDialogActive = true
             self.fileDialogTitle = context.title
             self.activeFilePanelFrame = context.frame
+            // A detected dialog that the policy excludes never shows the panel;
+            // counting it measures how often the exclusion list takes effect.
+            if !sameWindow, !allowed {
+                UsageAnalytics.capture(.autoShowSuppressed, useApp: self.panelUseApp)
+            }
             guard shouldShow else { return }
             if !self.quickPanel.isVisible {
+                self.panelTrigger = .autoDialog
                 self.refreshFinderFolders()
                 self.quickPanel.show(attachedTo: context.frame, activating: true)
             }

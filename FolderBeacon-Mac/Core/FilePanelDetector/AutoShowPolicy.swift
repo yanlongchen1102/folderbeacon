@@ -44,9 +44,16 @@ final class AutoShowPolicy: ObservableObject {
     func allows(_ bundleIdentifier: String?) -> Bool {
         enabled && !exceptions.contains { $0.bundleIdentifier == bundleIdentifier }
     }
-    func add(_ app: AppException) {
-        guard !exceptions.contains(where: { $0.bundleIdentifier == app.bundleIdentifier }) else { return }
+    @discardableResult
+    func add(_ app: AppException) -> Bool {
+        guard !exceptions.contains(where: { $0.bundleIdentifier == app.bundleIdentifier }) else { return false }
         exceptions.append(app)
+        return true
     }
-    func remove(_ id: String) { exceptions.removeAll { $0.bundleIdentifier == id } }
+    @discardableResult
+    func remove(_ id: String) -> Bool {
+        guard exceptions.contains(where: { $0.bundleIdentifier == id }) else { return false }
+        exceptions.removeAll { $0.bundleIdentifier == id }
+        return true
+    }
 }

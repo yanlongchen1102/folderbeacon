@@ -25,7 +25,11 @@ struct AutoShowSettingsView: View {
                             Text(app.path ?? app.bundleIdentifier).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }
                         Spacer()
-                        Button(L10n.string("Remove")) { policy.remove(app.id) }
+                        Button(L10n.string("Remove")) {
+                            if policy.remove(app.id) {
+                                UsageAnalytics.capture(.exclusionRemoved, useApp: UsageAnalytics.appLabel(bundleIdentifier: app.id), properties: ["source": "settings"])
+                            }
+                        }
                     }.padding(.vertical, 3)
                 }
             }
@@ -35,6 +39,9 @@ struct AutoShowSettingsView: View {
         }
         .padding(24)
         .sheet(isPresented: $showingPicker) { AppExceptionPicker(policy: policy) }
+        .onChange(of: policy.enabled) { _, enabled in
+            UsageAnalytics.capture(.autoShowToggled, properties: ["enabled": enabled])
+        }
     }
 }
 
@@ -68,7 +75,11 @@ private struct AppExceptionPicker: View {
                 Spacer()
                 Button(L10n.string("Cancel")) { dismiss() }
                 Button(L10n.string("Add Selected")) {
-                    allApps.filter { selection.contains($0.id) }.forEach { policy.add($0) }
+                    allApps.filter { selection.contains($0.id) }.forEach { app in
+                        if policy.add(app) {
+                            UsageAnalytics.capture(.appExcluded, useApp: UsageAnalytics.appLabel(bundleIdentifier: app.bundleIdentifier), properties: ["source": "settings"])
+                        }
+                    }
                     dismiss()
                 }.disabled(selection.isEmpty).keyboardShortcut(.defaultAction)
             }
@@ -79,6 +90,12 @@ private struct AppExceptionPicker: View {
         panel.allowedContentTypes = [.applicationBundle]
         panel.allowsMultipleSelection = true
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        if panel.runModal() == .OK { panel.urls.compactMap(AppException.init(url:)).forEach { policy.add($0) } }
+        if panel.runModal() == .OK {
+            panel.urls.compactMap(AppException.init(url:)).forEach { app in
+                if policy.add(app) {
+                    UsageAnalytics.capture(.appExcluded, useApp: UsageAnalytics.appLabel(bundleIdentifier: app.bundleIdentifier), properties: ["source": "settings"])
+                }
+            }
+        }
     }
 }

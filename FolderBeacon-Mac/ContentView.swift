@@ -194,7 +194,7 @@ private struct ShortcutView: View {
 
 private struct FavoritesView: View {
     @ObservedObject var state: AppState
-    var body: some View { VStack(alignment: .leading, spacing: 14) { if state.projectStore.folders.isEmpty { ContentUnavailableView(L10n.string("No Favorites"), systemImage: "star", description: Text(L10n.string("Add folders you visit often for instant access in the panel."))) } else { List { ForEach(state.projectStore.folders) { folder in HStack { Image(systemName: "folder.fill").foregroundStyle(.yellow); VStack(alignment: .leading) { TextField(L10n.string("Name"), text: Binding(get: { folder.name }, set: { state.projectStore.rename(id: folder.id, to: $0) })); Text(folder.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }; Button(role: .destructive) { state.projectStore.remove(id: folder.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.plain) } }.onMove(perform: state.projectStore.move) }.listStyle(.inset) }; Button { state.chooseFavoriteFolder() } label: { Label(L10n.string("Add Folder"), systemImage: "plus") } }.padding() }
+    var body: some View { VStack(alignment: .leading, spacing: 14) { if state.projectStore.folders.isEmpty { ContentUnavailableView(L10n.string("No Favorites"), systemImage: "star", description: Text(L10n.string("Add folders you visit often for instant access in the panel."))) } else { List { ForEach(state.projectStore.folders) { folder in HStack { Image(systemName: "folder.fill").foregroundStyle(.yellow); VStack(alignment: .leading) { TextField(L10n.string("Name"), text: Binding(get: { folder.name }, set: { state.projectStore.rename(id: folder.id, to: $0) })); Text(folder.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }; Button(role: .destructive) { UsageAnalytics.capture(.favoriteRemoved); state.projectStore.remove(id: folder.id) } label: { Image(systemName: "minus.circle") }.buttonStyle(.plain) } }.onMove(perform: state.projectStore.move) }.listStyle(.inset) }; Button { state.chooseFavoriteFolder() } label: { Label(L10n.string("Add Folder"), systemImage: "plus") } }.padding() }
 }
 
 private struct PermissionGuidanceView: View {
@@ -225,6 +225,7 @@ private struct PermissionGuidanceView: View {
                     Button(L10n.string("Allow Finder Access")) { state.testFinderAutomationPermission() }
                         .disabled(state.isFinderAccessAvailable)
                     Button(L10n.string("Open System Settings")) {
+                        UsageAnalytics.capture(.permissionSettingsOpened, properties: ["pane": "Privacy_Automation"])
                         AccessibilityPermissionManager.openSettings(pane: "Privacy_Automation")
                     }
                 }

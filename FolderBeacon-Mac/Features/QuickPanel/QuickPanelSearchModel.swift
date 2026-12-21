@@ -6,6 +6,8 @@ final class QuickPanelSearchModel: ObservableObject {
     @Published private(set) var response = FolderSearchResponse(results: [], hasMore: false, configuredRootCount: 0, isIndexing: false, hasIncompleteRoots: false)
     @Published private(set) var isSearching = false
     private let service: FolderSearchService
+    /// Called once per completed search with a non-empty query.
+    var onResponse: ((FolderSearchResponse) -> Void)?
     private var queryGeneration: UInt64 = 0
     private var searchTask: Task<Void, Never>?
 
@@ -23,6 +25,7 @@ final class QuickPanelSearchModel: ObservableObject {
             let result = await service.search(query: query, context: context)
             guard !Task.isCancelled, generation == queryGeneration else { return }
             response = result
+            onResponse?(result)
             isSearching = false
             searchTask = nil
         }
