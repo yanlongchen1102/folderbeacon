@@ -21,7 +21,7 @@ enum LicenseState: Equatable {
 }
 
 enum LicensePolicy {
-    static let trialLength: TimeInterval = 7 * 86_400
+    static let trialLength: TimeInterval = 14 * 86_400
 
     static func trialEnds(at startedAt: Date) -> Date {
         startedAt.addingTimeInterval(trialLength)

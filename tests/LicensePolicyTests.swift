@@ -25,16 +25,16 @@ struct LicensePolicyTests {
             == .licensed(maskedKey: "FB-X"), "licensed wins over trial")
         expect(LicensePolicy.evaluate(now: now, trialStartedAt: nil, isLegacy: true, hasValidToken: false, hasStoredLicenseWithExpiredToken: false, maskedKey: nil)
             == .legacy, "legacy")
-        // Trial day 0 and day 6 still active
-        for ageDays in [0.0, 6.9] {
+        // Trial day 0 and day 13 still active
+        for ageDays in [0.0, 13.9] {
             let start = now.addingTimeInterval(-ageDays * 86_400)
             if case .trial = LicensePolicy.evaluate(now: now, trialStartedAt: start, isLegacy: false, hasValidToken: false, hasStoredLicenseWithExpiredToken: false, maskedKey: nil) {} else {
                 expect(false, "trial active at \(ageDays)d")
             }
         }
-        // Day 7 boundary: expired
-        expect(LicensePolicy.evaluate(now: now, trialStartedAt: now.addingTimeInterval(-7 * 86_400), isLegacy: false, hasValidToken: false, hasStoredLicenseWithExpiredToken: false, maskedKey: nil)
-            == .trialExpired, "trial expired at day 7")
+        // Day 14 boundary: expired
+        expect(LicensePolicy.evaluate(now: now, trialStartedAt: now.addingTimeInterval(-14 * 86_400), isLegacy: false, hasValidToken: false, hasStoredLicenseWithExpiredToken: false, maskedKey: nil)
+            == .trialExpired, "trial expired at day 14")
         // Licensed overrides expired trial and expired token
         expect(LicensePolicy.evaluate(now: now, trialStartedAt: now.addingTimeInterval(-30 * 86_400), isLegacy: false, hasValidToken: true, hasStoredLicenseWithExpiredToken: false, maskedKey: "K")
             == .licensed(maskedKey: "K"), "licensed overrides expired trial")

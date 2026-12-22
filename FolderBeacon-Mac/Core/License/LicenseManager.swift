@@ -18,7 +18,7 @@ final class LicenseManager: ObservableObject {
 
     init() {
         // First launch of the licensing build: an existing 1.0.x user is
-        // grandfathered forever; a brand-new user starts the 7-day trial.
+        // grandfathered forever; a brand-new user starts the 14-day trial.
         // Runs before AppDelegate writes the onboarding marker.
         if !keychain.hasLicensingMarker {
             if UserDefaults.standard.bool(forKey: "FolderBeacon.didShowGettingStarted.v1") {
