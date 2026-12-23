@@ -12,8 +12,8 @@ struct AutoShowSettingsView: View {
             Toggle(L10n.string("Show automatically in Open and Save dialogs"), isOn: $policy.enabled)
             Text(L10n.string(policy.enabled ? "FolderBeacon appears automatically in compatible dialogs, except for the apps below." : "Automatic display is off. Your exceptions are saved, and the shortcut still works."))
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Toggle(L10n.string("Mini Mode"), isOn: $display.miniMode)
-            Text(L10n.string("Show a small button next to the dialog instead of the full panel. Hover to peek, or click to open."))
+            Toggle(L10n.string("Compact Mode"), isOn: $display.compactMode)
+            Text(L10n.string("Show only a search bar next to the dialog. Click it or press the shortcut to open the folder list."))
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(L10n.string("App Exceptions")).font(.headline)
             if policy.exceptions.isEmpty {

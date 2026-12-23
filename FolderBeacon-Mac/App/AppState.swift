@@ -66,7 +66,7 @@ final class AppState: ObservableObject {
     func capturePanelOpened(collapsed: Bool) {
         let trigger = panelTrigger.rawValue
         let isFirst = UsageAnalytics.recordMilestone(.panelShown, useApp: panelUseApp, properties: ["trigger": trigger])
-        UsageAnalytics.capture(.panelOpened, useApp: panelUseApp, properties: ["trigger": trigger, "is_first": isFirst, "mode": collapsed ? "mini" : "full"])
+        UsageAnalytics.capture(.panelOpened, useApp: panelUseApp, properties: ["trigger": trigger, "is_first": isFirst, "mode": collapsed ? "compact" : "full"])
     }
 
     func capturePanelClosed() { capturePanelEvent(.panelClosed) }
@@ -113,8 +113,8 @@ final class AppState: ObservableObject {
         autoShowSubscription = autoShowPolicy.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.applyAutoShowPolicy() }
         }
-        panelDisplaySubscription = panelDisplay.$miniMode.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.applyMiniMode() }
+        panelDisplaySubscription = panelDisplay.$compactMode.dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.applyCompactMode() }
         }
         licenseSubscription = license.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         license.start()
@@ -197,26 +197,26 @@ final class AppState: ObservableObject {
     func dismissQuickPanel() {
         navigationTask?.cancel()
         navigationTask = nil
-        if quickPanel.returnToMiniMode() { return }
+        if quickPanel.returnToCompactMode() { return }
         presentation.dismiss()
         quickPanel.dismiss()
     }
 
-    /// Apps without automatic display must not keep a button on screen either.
-    var usesMiniMode: Bool {
-        panelDisplay.miniMode && isFileDialogActive
+    /// Apps without automatic display must not keep a search row on screen either.
+    var usesCompactMode: Bool {
+        panelDisplay.compactMode && isFileDialogActive
             && autoShowPolicy.allows(activeFilePanelSession?.targetApplication.bundleIdentifier)
     }
 
     /// Shrinking the panel is also the choice for the next dialogs.
-    func minimizeQuickPanel() {
-        panelDisplay.miniMode = true
-        if !quickPanel.returnToMiniMode() { dismissQuickPanel() }
+    func shrinkQuickPanel() {
+        panelDisplay.compactMode = true
+        if !quickPanel.returnToCompactMode() { dismissQuickPanel() }
     }
 
-    private func applyMiniMode() {
+    private func applyCompactMode() {
         guard quickPanel.isVisible, isFileDialogActive else { return }
-        if panelDisplay.miniMode { quickPanel.returnToMiniMode() } else { quickPanel.keepExpanded() }
+        if panelDisplay.compactMode { quickPanel.returnToCompactMode() } else { quickPanel.expand() }
     }
 
     func finishQuickPanelDrag() { quickPanel.finishDraggingPanel() }
@@ -275,8 +275,8 @@ final class AppState: ObservableObject {
                 log("Navigation completed")
                 // Navigation temporarily gives the Save/Open panel keyboard focus.
                 // Once the folder change has completed, return it to our search field,
-                // or get out of the way so the dialog can be confirmed in mini mode.
-                if !quickPanel.returnToMiniMode() { quickPanel.focus() }
+                // or get out of the way so the dialog can be confirmed in compact mode.
+                if !quickPanel.returnToCompactMode() { quickPanel.focus() }
             } catch is CancellationError {
                 log("Navigation cancelled")
             } catch {
@@ -513,7 +513,7 @@ final class AppState: ObservableObject {
             if !self.quickPanel.isVisible {
                 self.panelTrigger = .autoDialog
                 self.refreshFinderFolders()
-                self.quickPanel.show(attachedTo: context.frame, collapsed: self.panelDisplay.miniMode)
+                self.quickPanel.show(attachedTo: context.frame, collapsed: self.panelDisplay.compactMode)
             }
 
         }

@@ -4,11 +4,11 @@ import Foundation
 @MainActor
 final class PanelDisplaySettings: ObservableObject {
     private let defaults: UserDefaults
-    private let miniModeKey = "FolderBeacon.panel.miniMode"
-    @Published var miniMode: Bool { didSet { defaults.set(miniMode, forKey: miniModeKey) } }
+    private let compactModeKey = "FolderBeacon.panel.compactMode"
+    @Published var compactMode: Bool { didSet { defaults.set(compactMode, forKey: compactModeKey) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        miniMode = defaults.bool(forKey: miniModeKey)
+        compactMode = defaults.bool(forKey: compactModeKey)
     }
 }

@@ -78,7 +78,7 @@ struct QuickPanelView: View {
                 .onEnded { _ in state.finishQuickPanelDrag() })
 
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(.system(size: 15, weight: .medium))
+                QuickPanelSearchIcon()
                 TextField(L10n.string("Search folders or paths…"), text: $query)
                     .textFieldStyle(.plain).focused($searchFocused)
                     .font(.system(size: 15, weight: .medium))
@@ -89,15 +89,15 @@ struct QuickPanelView: View {
                     .onKeyPress(.downArrow) { moveSelection(.down); return .handled }
                     .onKeyPress(.escape) { state.dismissQuickPanel(); return .handled }
                 if state.isFileDialogActive {
-                    Button { state.minimizeQuickPanel() } label: {
+                    Button { state.shrinkQuickPanel() } label: {
                         Image(systemName: "arrow.down.right.and.arrow.up.left").frame(width: 22, height: 22).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help(L10n.string("Shrink to Mini Button"))
-                    .accessibilityLabel(L10n.string("Shrink to Mini Button"))
+                    .help(L10n.string("Shrink to Search Bar"))
+                    .accessibilityLabel(L10n.string("Shrink to Search Bar"))
                 }
                 Menu {
-                    Toggle(L10n.string("Mini Mode"), isOn: $display.miniMode)
+                    Toggle(L10n.string("Compact Mode"), isOn: $display.compactMode)
                     Divider()
                     if let app = state.currentException {
                         Button(L10n.format("Stop showing automatically in %@", app.name)) { state.excludeCurrentApplication() }
@@ -108,10 +108,8 @@ struct QuickPanelView: View {
                 .fixedSize()
                 .help(L10n.string("Auto Show Options"))
             }
-            .padding(.horizontal, 13).padding(.vertical, 11)
-            .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
-            .padding(.horizontal, 12).padding(.bottom, 9)
+            .quickPanelSearchField()
+            .padding(.bottom, 9)
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { searchFocused = true })
 
@@ -144,9 +142,7 @@ struct QuickPanelView: View {
         }
         }
         .frame(width: QuickPanelLayout.fullSize.width, height: QuickPanelLayout.fullSize.height)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .quickPanelBackground()
         .preferredColorScheme(.dark)
         .onAppear {
             if displayedSessionGeneration != state.quickPanelSessionGeneration { resetForNewSession() }
@@ -268,5 +264,25 @@ struct QuickPanelView: View {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else { return nil }
         return FolderResult(id: "path-\(url.path)", name: url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent, url: url, kind: .path)
+    }
+}
+
+// The compact row and the full panel share these so the search field does not move or restyle when opening.
+struct QuickPanelSearchIcon: View {
+    var body: some View { Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(.system(size: 15, weight: .medium)) }
+}
+
+extension View {
+    func quickPanelSearchField() -> some View {
+        padding(.horizontal, 13).padding(.vertical, 11)
+            .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+            .padding(.horizontal, 12)
+    }
+
+    func quickPanelBackground() -> some View {
+        background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }

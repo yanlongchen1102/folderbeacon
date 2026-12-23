@@ -1,16 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// The collapsed quick panel: click to open, drag to move out of the way.
-final class MiniPanelView: NSView {
+/// The collapsed quick panel, one search row: click to open, drag to move it.
+final class CompactPanelView: NSView {
     var onPress: (() -> Void)?
-    var onMouseDown: (() -> Void)?
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
     private var didDrag = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        let host = NSHostingView(rootView: MiniPanelIcon())
+        let host = NSHostingView(rootView: CompactSearchRow())
         host.sizingOptions = []
         host.frame = bounds
         host.autoresizingMask = [.width, .height]
@@ -25,13 +24,13 @@ final class MiniPanelView: NSView {
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
-    override func accessibilityLabel() -> String? { L10n.string("Open FolderBeacon Panel") }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .iBeam) }
+    override func accessibilityLabel() -> String? { L10n.string("Search folders or paths…") }
     override func accessibilityPerformPress() -> Bool { onPress?(); return true }
 
     override func mouseDown(with event: NSEvent) {
         didDrag = false
         dragStart = window.map { (NSEvent.mouseLocation, $0.frame.origin) }
-        onMouseDown?()
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -49,12 +48,19 @@ final class MiniPanelView: NSView {
     }
 }
 
-private struct MiniPanelIcon: View {
+private struct CompactSearchRow: View {
+    @ObservedObject private var language = AppLanguage.shared
+
     var body: some View {
-        Image(nsImage: BrandIcon.menuBarImage())
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.ultraThinMaterial, in: Circle())
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+        HStack(spacing: 8) {
+            QuickPanelSearchIcon()
+            Text(L10n.string("Search folders or paths…")).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
+            Spacer()
+        }
+        .frame(height: 22)
+        .quickPanelSearchField()
+        .padding(.top, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .quickPanelBackground()
     }
 }

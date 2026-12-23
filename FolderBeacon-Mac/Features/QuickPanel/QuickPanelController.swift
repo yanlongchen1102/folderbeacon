@@ -2,44 +2,28 @@ import AppKit
 import SwiftUI
 
 private final class FocusablePanel: NSPanel {
-    // The mini button must not take typing away from the file dialog.
+    // The compact row must not take typing away from the file dialog.
     var acceptsKeyboardFocus = true
     override var canBecomeKey: Bool { acceptsKeyboardFocus }
     override var canBecomeMain: Bool { false }
-}
-
-private final class HoverTrackingView: NSView {
-    var onHover: ((Bool) -> Void)?
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        guard trackingAreas.isEmpty else { return }
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
-    }
-    override func mouseEntered(with event: NSEvent) { onHover?(true) }
-    override func mouseExited(with event: NSEvent) { onHover?(false) }
 }
 
 @MainActor
 final class QuickPanelController: NSObject, NSWindowDelegate {
     private weak var state: AppState?
     private let panel: FocusablePanel
-    private let container = HoverTrackingView(frame: NSRect(origin: .zero, size: QuickPanelLayout.fullSize))
-    private let miniView = MiniPanelView(frame: NSRect(origin: .zero, size: QuickPanelLayout.miniSize))
+    private let container = NSView(frame: NSRect(origin: .zero, size: QuickPanelLayout.fullSize))
+    private let compactView = CompactPanelView(frame: NSRect(origin: .zero, size: QuickPanelLayout.compactSize))
     private var fullView = NSView()
-    private var expansion = PanelExpansionState()
-    private var miniFrame: NSRect?
+    private var compactFrame: NSRect?
     private var trackedOrigin = NSPoint.zero
     private var isApplyingFrame = false
-    private var hoverTimer: Timer?
-    // A button that appears under a resting pointer must not open by itself.
-    private var restingPointer = NSPoint.zero
     private var outsideClickMonitor: Any?
     private var escapeMonitor: Any?
     private var dragOrigin: NSPoint?
     private(set) var isVisible = false
+    private(set) var isCollapsed = false
     var isKey: Bool { isVisible && panel.isKeyWindow }
-    var isCollapsed: Bool { expansion.isCollapsed }
 
     init(state: AppState) {
         self.state = state
@@ -68,17 +52,16 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         fullView = host
         panel.contentView = container
         container.addSubview(fullView)
-        container.addSubview(miniView)
+        container.addSubview(compactView)
         container.wantsLayer = true
+        container.layer?.cornerRadius = 18
         container.layer?.masksToBounds = true
-        container.onHover = { [weak self] inside in self?.hoverChanged(inside: inside) }
-        miniView.onMouseDown = { [weak self] in self?.hoverTimer?.invalidate() }
-        miniView.onPress = { [weak self] in self?.focus() }
+        compactView.onPress = { [weak self] in self?.focus() }
     }
 
     func show() {
-        miniFrame = nil
-        expansion.present(collapsed: false)
+        compactFrame = nil
+        isCollapsed = false
         let screen = NSScreen.main ?? NSScreen.screens.first
         let size = QuickPanelLayout.fullSize
         let origin = screen.map { NSPoint(x: $0.visibleFrame.midX - size.width / 2, y: $0.visibleFrame.midY - size.height / 2 + 70) }
@@ -86,14 +69,14 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         present()
     }
 
-    /// `collapsed` shows only the mini button and leaves the keyboard with the dialog.
+    /// `collapsed` shows only the search row and leaves the keyboard with the dialog.
     func show(attachedTo accessibilityFrame: CGRect, collapsed: Bool = false) {
         let dialog = cocoaFrame(fromAccessibilityFrame: accessibilityFrame)
         let visible = visibleFrame(containing: dialog)
-        let mini = QuickPanelLayout.miniFrame(for: dialog, in: visible)
-        miniFrame = mini
-        expansion.present(collapsed: collapsed)
-        apply(frame: collapsed ? mini : QuickPanelLayout.fullFrame(below: dialog, in: visible))
+        let compact = QuickPanelLayout.compactFrame(for: dialog, in: visible)
+        compactFrame = compact
+        isCollapsed = collapsed
+        apply(frame: collapsed ? compact : QuickPanelLayout.fullFrame(below: dialog, in: visible))
         present(activating: !collapsed)
     }
 
@@ -113,7 +96,7 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
             // mistaken for outside clicks.
             guard let self, !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
             if self.state?.isFileDialogActive == true {
-                if !self.returnToMiniMode() { self.releaseKeyboardFocus() }
+                if !self.returnToCompactMode() { self.releaseKeyboardFocus() }
             } else { self.hide() }
         }
         guard state?.isFileDialogActive != true else { return }
@@ -125,7 +108,6 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
     func hide() {
         if isVisible { state?.capturePanelClosed() }
         state?.resetSearchUsage()
-        hoverTimer?.invalidate()
         panel.orderOut(nil)
         state?.setQuickPanelSearchFocus(false)
         isVisible = false
@@ -153,52 +135,39 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
     }
 
     func focus() {
-        keepExpanded()
+        expand()
         panel.makeKeyAndOrderFront(nil)
         state?.setQuickPanelSearchFocus(true)
     }
 
-    /// Opens the full panel until the user is done, without taking keyboard focus.
-    func keepExpanded() {
-        hoverTimer?.invalidate()
-        if expansion.engage() { applyExpansion() }
+    /// Opens the full panel without taking keyboard focus.
+    func expand() {
+        guard isCollapsed else { return }
+        isCollapsed = false
+        applyExpansion()
     }
 
-    /// Shrinks to the mini button when mini mode is on. Returns false when the
-    /// panel is not in mini mode and the caller should use its normal behaviour.
+    /// Shrinks to the search row when compact mode is on. Returns false when the
+    /// panel is not in compact mode and the caller should use its normal behaviour.
     @discardableResult
-    func returnToMiniMode() -> Bool {
-        guard isVisible, state?.usesMiniMode == true else { return false }
+    func returnToCompactMode() -> Bool {
+        guard isVisible, state?.usesCompactMode == true else { return false }
         // A panel opened before the dialog appeared shrinks in place.
-        miniFrame = miniFrame ?? QuickPanelLayout.miniFrame(collapsing: panel.frame)
-        hoverTimer?.invalidate()
-        if expansion.collapse() {
+        compactFrame = compactFrame ?? QuickPanelLayout.compactFrame(collapsing: panel.frame)
+        if !isCollapsed {
+            isCollapsed = true
             applyExpansion()
             releaseKeyboardFocus()
         }
         return true
     }
 
-    private func hoverChanged(inside: Bool) {
-        hoverTimer?.invalidate()
-        guard isVisible, inside ? expansion.isCollapsed : expansion.expansion == .peeking else { return }
-        // The default run-loop mode keeps a peek open while one of its menus is tracking.
-        hoverTimer = Timer.scheduledTimer(withTimeInterval: inside ? 0.25 : 0.35, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.isVisible, self.panel.frame.contains(NSEvent.mouseLocation) == inside else { return }
-                let pointer = NSEvent.mouseLocation
-                if inside, hypot(pointer.x - self.restingPointer.x, pointer.y - self.restingPointer.y) < 4 { return }
-                if inside ? self.expansion.hoverBegan() : self.expansion.hoverEnded() { self.applyExpansion() }
-            }
-        }
-    }
-
     private func applyExpansion() {
-        guard let miniFrame else { return }
-        let visible = visibleFrame(containing: miniFrame)
-        let mini = QuickPanelLayout.clamp(miniFrame, to: visible)
-        self.miniFrame = mini
-        apply(frame: isCollapsed ? mini : QuickPanelLayout.fullFrame(around: mini, in: visible))
+        guard let compactFrame else { return }
+        let visible = visibleFrame(containing: compactFrame)
+        let compact = QuickPanelLayout.clamp(compactFrame, to: visible)
+        self.compactFrame = compact
+        apply(frame: isCollapsed ? compact : QuickPanelLayout.fullFrame(from: compact, in: visible))
     }
 
     private func apply(frame: NSRect) {
@@ -206,13 +175,10 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         defer { isApplyingFrame = false }
         panel.acceptsKeyboardFocus = !isCollapsed
         fullView.isHidden = isCollapsed
-        miniView.isHidden = !isCollapsed
-        miniView.toolTip = L10n.string("Open FolderBeacon Panel")
-        container.layer?.cornerRadius = isCollapsed ? QuickPanelLayout.miniSize.height / 2 : 18
+        compactView.isHidden = !isCollapsed
         panel.setFrame(frame, display: true)
         panel.invalidateShadow()
         trackedOrigin = panel.frame.origin
-        restingPointer = NSEvent.mouseLocation
     }
 
     private func cocoaFrame(fromAccessibilityFrame frame: CGRect) -> CGRect {
@@ -238,13 +204,11 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         guard !isApplyingFrame else { return }
-        // The mini button follows wherever the user drags either form of the panel.
+        // The search row follows wherever the user drags either form of the panel.
         let origin = panel.frame.origin
-        miniFrame = miniFrame?.offsetBy(dx: origin.x - trackedOrigin.x, dy: origin.y - trackedOrigin.y)
+        compactFrame = compactFrame?.offsetBy(dx: origin.x - trackedOrigin.x, dy: origin.y - trackedOrigin.y)
         trackedOrigin = origin
     }
-
-    func windowDidBecomeKey(_ notification: Notification) { keepExpanded() }
 
     func windowWillClose(_ notification: Notification) { hide() }
 }

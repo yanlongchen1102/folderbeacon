@@ -202,10 +202,9 @@
 "Could not reach the license server. Check your internet connection." = "无法连接授权服务器，请检查网络连接。";
 "The license server returned an unexpected error." = "授权服务器返回了意外错误。";
 
-"Mini Mode" = "迷你模式";
-"Shrink to Mini Button" = "收起为迷你按钮";
-"Open FolderBeacon Panel" = "展开 FolderBeacon 面板";
-"Show a small button next to the dialog instead of the full panel. Hover to peek, or click to open." = "在对话框旁只显示一个小按钮，不弹出完整面板。悬停可临时展开，点击可打开。";
+"Compact Mode" = "单行模式";
+"Shrink to Search Bar" = "收起为搜索框";
+"Show only a search bar next to the dialog. Click it or press the shortcut to open the folder list." = "在对话框旁只显示一行搜索框。点击它或按快捷键即可展开文件夹列表。";
 "Then drag FolderBeacon into the list in System Settings. If it is already listed, just turn on its switch." = "然后将 FolderBeacon 拖入系统设置的列表。如果列表中已有它，直接打开开关即可。";
 "Drag FolderBeacon to the list above to allow access" = "将 FolderBeacon 拖到上方列表即可授权";
 "Make sure the FolderBeacon switch is on in the list above" = "请确认上方列表中 FolderBeacon 的开关已打开";

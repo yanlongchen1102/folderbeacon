@@ -200,10 +200,9 @@
 "Could not reach the license server. Check your internet connection." = "Could not reach the license server. Check your internet connection.";
 "The license server returned an unexpected error." = "The license server returned an unexpected error.";
 
-"Mini Mode" = "Mini Mode";
-"Shrink to Mini Button" = "Shrink to Mini Button";
-"Open FolderBeacon Panel" = "Open FolderBeacon Panel";
-"Show a small button next to the dialog instead of the full panel. Hover to peek, or click to open." = "Show a small button next to the dialog instead of the full panel. Hover to peek, or click to open.";
+"Compact Mode" = "Compact Mode";
+"Shrink to Search Bar" = "Shrink to Search Bar";
+"Show only a search bar next to the dialog. Click it or press the shortcut to open the folder list." = "Show only a search bar next to the dialog. Click it or press the shortcut to open the folder list.";
 "Then drag FolderBeacon into the list in System Settings. If it is already listed, just turn on its switch." = "Then drag FolderBeacon into the list in System Settings. If it is already listed, just turn on its switch.";
 "Drag FolderBeacon to the list above to allow access" = "Drag FolderBeacon to the list above to allow access";
 "Make sure the FolderBeacon switch is on in the list above" = "Make sure the FolderBeacon switch is on in the list above";
