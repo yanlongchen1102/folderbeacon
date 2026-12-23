@@ -4,6 +4,7 @@ struct QuickPanelView: View {
     @ObservedObject private var language = AppLanguage.shared
     @ObservedObject var state: AppState
     @ObservedObject var projects: ProjectFolderStore
+    @ObservedObject var display: PanelDisplaySettings
     var movePanel: (CGSize) -> Void
     @AppStorage("PathPilot.showFinderWindows") private var showFinderWindows = true
     @AppStorage("PathPilot.showRecentFolders") private var showRecentFolders = true
@@ -16,9 +17,10 @@ struct QuickPanelView: View {
     @FocusState private var searchFocused: Bool
     @StateObject private var searchModel: QuickPanelSearchModel
 
-    init(state: AppState, projects: ProjectFolderStore, movePanel: @escaping (CGSize) -> Void) {
+    init(state: AppState, projects: ProjectFolderStore, display: PanelDisplaySettings, movePanel: @escaping (CGSize) -> Void) {
         self.state = state
         self.projects = projects
+        self.display = display
         self.movePanel = movePanel
         _sessionRecentFolders = State(initialValue: state.recentStore.entries)
         let model = QuickPanelSearchModel(service: state.folderSearch)
@@ -86,7 +88,17 @@ struct QuickPanelView: View {
                     .onKeyPress(.upArrow) { moveSelection(.up); return .handled }
                     .onKeyPress(.downArrow) { moveSelection(.down); return .handled }
                     .onKeyPress(.escape) { state.dismissQuickPanel(); return .handled }
+                if state.isFileDialogActive {
+                    Button { state.minimizeQuickPanel() } label: {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left").frame(width: 22, height: 22).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help(L10n.string("Shrink to Mini Button"))
+                    .accessibilityLabel(L10n.string("Shrink to Mini Button"))
+                }
                 Menu {
+                    Toggle(L10n.string("Mini Mode"), isOn: $display.miniMode)
+                    Divider()
                     if let app = state.currentException {
                         Button(L10n.format("Stop showing automatically in %@", app.name)) { state.excludeCurrentApplication() }
                     }
@@ -131,7 +143,7 @@ struct QuickPanelView: View {
             selectedResultID = ids.first
         }
         }
-        .frame(width: 460, height: 270)
+        .frame(width: QuickPanelLayout.fullSize.width, height: QuickPanelLayout.fullSize.height)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

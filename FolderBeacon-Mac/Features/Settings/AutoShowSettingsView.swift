@@ -4,12 +4,16 @@ import UniformTypeIdentifiers
 
 struct AutoShowSettingsView: View {
     @ObservedObject var policy: AutoShowPolicy
+    @ObservedObject var display: PanelDisplaySettings
     @State private var showingPicker = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Toggle(L10n.string("Show automatically in Open and Save dialogs"), isOn: $policy.enabled)
             Text(L10n.string(policy.enabled ? "FolderBeacon appears automatically in compatible dialogs, except for the apps below." : "Automatic display is off. Your exceptions are saved, and the shortcut still works."))
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Toggle(L10n.string("Mini Mode"), isOn: $display.miniMode)
+            Text(L10n.string("Show a small button next to the dialog instead of the full panel. Hover to peek, or click to open."))
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(L10n.string("App Exceptions")).font(.headline)
             if policy.exceptions.isEmpty {

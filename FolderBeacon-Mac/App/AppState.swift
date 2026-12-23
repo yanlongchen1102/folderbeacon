@@ -24,11 +24,13 @@ final class AppState: ObservableObject {
     private(set) var quickPanelShouldFocusSearch = false
 
     let autoShowPolicy = AutoShowPolicy()
+    let panelDisplay = PanelDisplaySettings()
     let license = LicenseManager()
     var showSettingsWindow: ((SettingsPage) -> Void)?
     var exclusionFeedback: ((AppException) -> Void)?
     private var autoShowSubscription: AnyCancellable?
     private var licenseSubscription: AnyCancellable?
+    private var panelDisplaySubscription: AnyCancellable?
     private var presentation = PanelPresentationState()
 
     let targetTracker = TargetAppTracker()
@@ -46,6 +48,7 @@ final class AppState: ObservableObject {
         }
     )
     private lazy var filePanelDetector = FilePanelDetector()
+    private lazy var permissionGuide = PermissionGuideController()
     private var activeFilePanelFrame: CGRect?
     private var activeFilePanelSession: FilePanelContext?
     private var navigationTask: Task<Void, Never>?
@@ -60,10 +63,10 @@ final class AppState: ObservableObject {
         UsageAnalytics.capture(event, useApp: panelUseApp, properties: properties)
     }
 
-    func capturePanelOpened() {
+    func capturePanelOpened(collapsed: Bool) {
         let trigger = panelTrigger.rawValue
         let isFirst = UsageAnalytics.recordMilestone(.panelShown, useApp: panelUseApp, properties: ["trigger": trigger])
-        UsageAnalytics.capture(.panelOpened, useApp: panelUseApp, properties: ["trigger": trigger, "is_first": isFirst])
+        UsageAnalytics.capture(.panelOpened, useApp: panelUseApp, properties: ["trigger": trigger, "is_first": isFirst, "mode": collapsed ? "mini" : "full"])
     }
 
     func capturePanelClosed() { capturePanelEvent(.panelClosed) }
@@ -110,6 +113,9 @@ final class AppState: ObservableObject {
         autoShowSubscription = autoShowPolicy.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.applyAutoShowPolicy() }
         }
+        panelDisplaySubscription = panelDisplay.$miniMode.dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.applyMiniMode() }
+        }
         licenseSubscription = license.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         license.start()
         configureFilePanelDetector()
@@ -121,6 +127,7 @@ final class AppState: ObservableObject {
     func stop() {
         navigationTask?.cancel()
         hotkey.stop()
+        permissionGuide.stop()
         filePanelDetector.stop()
         folderIndex.stop()
     }
@@ -128,6 +135,9 @@ final class AppState: ObservableObject {
     func openAccessibilitySettings() {
         UsageAnalytics.capture(.permissionSettingsOpened, properties: ["pane": "Privacy_Accessibility"])
         AccessibilityPermissionManager.openSettings()
+        guard !AccessibilityPermissionManager.isTrusted else { return }
+        permissionGuide.onGranted = { [weak self] in self?.refreshAccessibilityState() }
+        permissionGuide.start()
     }
 
     func refreshAccessibilityState() {
@@ -187,8 +197,26 @@ final class AppState: ObservableObject {
     func dismissQuickPanel() {
         navigationTask?.cancel()
         navigationTask = nil
+        if quickPanel.returnToMiniMode() { return }
         presentation.dismiss()
         quickPanel.dismiss()
+    }
+
+    /// Apps without automatic display must not keep a button on screen either.
+    var usesMiniMode: Bool {
+        panelDisplay.miniMode && isFileDialogActive
+            && autoShowPolicy.allows(activeFilePanelSession?.targetApplication.bundleIdentifier)
+    }
+
+    /// Shrinking the panel is also the choice for the next dialogs.
+    func minimizeQuickPanel() {
+        panelDisplay.miniMode = true
+        if !quickPanel.returnToMiniMode() { dismissQuickPanel() }
+    }
+
+    private func applyMiniMode() {
+        guard quickPanel.isVisible, isFileDialogActive else { return }
+        if panelDisplay.miniMode { quickPanel.returnToMiniMode() } else { quickPanel.keepExpanded() }
     }
 
     func finishQuickPanelDrag() { quickPanel.finishDraggingPanel() }
@@ -246,8 +274,9 @@ final class AppState: ObservableObject {
                 recentStore.record(folder)
                 log("Navigation completed")
                 // Navigation temporarily gives the Save/Open panel keyboard focus.
-                // Once the folder change has completed, return it to our search field.
-                quickPanel.focus()
+                // Once the folder change has completed, return it to our search field,
+                // or get out of the way so the dialog can be confirmed in mini mode.
+                if !quickPanel.returnToMiniMode() { quickPanel.focus() }
             } catch is CancellationError {
                 log("Navigation cancelled")
             } catch {
@@ -484,7 +513,7 @@ final class AppState: ObservableObject {
             if !self.quickPanel.isVisible {
                 self.panelTrigger = .autoDialog
                 self.refreshFinderFolders()
-                self.quickPanel.show(attachedTo: context.frame, activating: true)
+                self.quickPanel.show(attachedTo: context.frame, collapsed: self.panelDisplay.miniMode)
             }
 
         }

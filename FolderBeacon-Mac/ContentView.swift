@@ -32,7 +32,7 @@ struct ContentView: View {
                 switch selection {
                 case .gettingStarted: GettingStartedView(state: state)
                 case .general: GeneralView(state: state)
-                case .autoShow: AutoShowSettingsView(policy: state.autoShowPolicy)
+                case .autoShow: AutoShowSettingsView(policy: state.autoShowPolicy, display: state.panelDisplay)
                 case .shortcut: ShortcutView(state: state)
                 case .favorites: FavoritesView(state: state)
                 case .searchScopes: SearchScopeSettingsView(state: state)
@@ -212,6 +212,11 @@ private struct PermissionGuidanceView: View {
             ) {
                 Button(L10n.string("Open System Settings")) {
                     state.openAccessibilitySettings()
+                }
+                if !state.isAccessibilityTrusted {
+                    Text(L10n.string("Then drag FolderBeacon into the list in System Settings. If it is already listed, just turn on its switch."))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    AppDragRow().frame(maxWidth: 360)
                 }
             }
             permissionCard(

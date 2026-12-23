@@ -199,3 +199,13 @@
 "Too many attempts. Please try again in a minute." = "Too many attempts. Please try again in a minute.";
 "Could not reach the license server. Check your internet connection." = "Could not reach the license server. Check your internet connection.";
 "The license server returned an unexpected error." = "The license server returned an unexpected error.";
+
+"Mini Mode" = "Mini Mode";
+"Shrink to Mini Button" = "Shrink to Mini Button";
+"Open FolderBeacon Panel" = "Open FolderBeacon Panel";
+"Show a small button next to the dialog instead of the full panel. Hover to peek, or click to open." = "Show a small button next to the dialog instead of the full panel. Hover to peek, or click to open.";
+"Then drag FolderBeacon into the list in System Settings. If it is already listed, just turn on its switch." = "Then drag FolderBeacon into the list in System Settings. If it is already listed, just turn on its switch.";
+"Drag FolderBeacon to the list above to allow access" = "Drag FolderBeacon to the list above to allow access";
+"Make sure the FolderBeacon switch is on in the list above" = "Make sure the FolderBeacon switch is on in the list above";
+"File dialog access is enabled" = "File dialog access is enabled";
+"Back to FolderBeacon" = "Back to FolderBeacon";
