@@ -47,6 +47,10 @@ enum UsageAnalytics {
         case favoriteAdded = "mac_favorite_added"
         case favoriteRemoved = "mac_favorite_removed"
         case shortcutChanged = "mac_shortcut_changed"
+        // License
+        case buyClicked = "mac_buy_clicked"
+        case licenseActivationSucceeded = "mac_license_activation_succeeded"
+        case licenseActivationFailed = "mac_license_activation_failed"
         // Feedback
         case feedbackOpened = "mac_feedback_opened"
     }

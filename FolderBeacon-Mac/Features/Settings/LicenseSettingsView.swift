@@ -19,6 +19,12 @@ struct LicenseSettingsView: View {
             : "https://folderbeacon.com/welcome/")!
     }
 
+    private var analyticsProperties: [String: Any] {
+        var properties: [String: Any] = ["license_state": license.state.analyticsLabel]
+        if let days = license.state.trialDaysLeft() { properties["trial_days_left"] = days }
+        return properties
+    }
+
     var body: some View {
         Form {
             switch license.state {
@@ -79,9 +85,13 @@ struct LicenseSettingsView: View {
 
     private var buySection: some View {
         Section {
-            Link(destination: buyURL) {
+            Button {
+                UsageAnalytics.capture(.buyClicked, properties: analyticsProperties)
+                NSWorkspace.shared.open(buyURL)
+            } label: {
                 Label(L10n.string("Buy FolderBeacon"), systemImage: "cart")
             }
+            .buttonStyle(.link)
             Text(L10n.string("One-time purchase, US$12. Works on up to 3 Macs."))
                 .font(.caption).foregroundStyle(.secondary)
         }
@@ -106,19 +116,26 @@ struct LicenseSettingsView: View {
         errorMessage = nil
         isWorking = true
         let key = keyInput
+        // Read before activating: success changes the license state.
+        let properties = analyticsProperties
+        func fail(_ message: String, reason: String) {
+            errorMessage = message
+            UsageAnalytics.capture(.licenseActivationFailed, properties: properties.merging(["reason": reason]) { _, new in new })
+        }
         Task {
             defer { isWorking = false }
             do {
                 try await license.activate(key: key)
                 keyInput = ""
+                UsageAnalytics.capture(.licenseActivationSucceeded, properties: properties)
             } catch LicenseActivationError.notConfigured {
-                errorMessage = L10n.string("Licensing is not configured in this build.")
+                fail(L10n.string("Licensing is not configured in this build."), reason: "not_configured")
             } catch LicenseActivationError.emptyKey {
-                errorMessage = L10n.string("Enter your license key.")
+                fail(L10n.string("Enter your license key."), reason: "empty_key")
             } catch let error as LicenseClientError {
-                errorMessage = error.localizedMessage
+                fail(error.localizedMessage, reason: error.analyticsReason)
             } catch {
-                errorMessage = error.localizedDescription
+                fail(error.localizedDescription, reason: error as? LicenseActivationError == .invalidToken ? "invalid_token" : "unknown")
             }
         }
     }

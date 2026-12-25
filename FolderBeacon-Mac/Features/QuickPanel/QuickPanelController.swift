@@ -8,6 +8,12 @@ private final class FocusablePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+/// The panel usually appears without keyboard focus. Its first click must reach
+/// the content, or a double-click would need a third click.
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 @MainActor
 final class QuickPanelController: NSObject, NSWindowDelegate {
     private weak var state: AppState?
@@ -43,7 +49,7 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.delegate = self
-        let host = NSHostingView(rootView: QuickPanelView(state: state, projects: state.projectStore, display: state.panelDisplay, movePanel: { [weak self] translation in
+        let host = FirstMouseHostingView(rootView: QuickPanelView(state: state, projects: state.projectStore, display: state.panelDisplay, movePanel: { [weak self] translation in
             self?.move(by: translation)
         }))
         // The controller owns the window size; it changes with the expansion.
@@ -69,15 +75,16 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         present()
     }
 
-    /// `collapsed` shows only the search row and leaves the keyboard with the dialog.
-    func show(attachedTo accessibilityFrame: CGRect, collapsed: Bool = false) {
+    /// `collapsed` shows only the search row. It never takes the keyboard from the
+    /// dialog; the full panel does so only when `activating` is true.
+    func show(attachedTo accessibilityFrame: CGRect, collapsed: Bool = false, activating: Bool = true) {
         let dialog = cocoaFrame(fromAccessibilityFrame: accessibilityFrame)
         let visible = visibleFrame(containing: dialog)
         let compact = QuickPanelLayout.compactFrame(for: dialog, in: visible)
         compactFrame = compact
         isCollapsed = collapsed
         apply(frame: collapsed ? compact : QuickPanelLayout.fullFrame(below: dialog, in: visible))
-        present(activating: !collapsed)
+        present(activating: activating && !collapsed)
     }
 
     private func present(activating: Bool = true) {

@@ -59,7 +59,7 @@ private struct CompactSearchRow: View {
         }
         .frame(height: 22)
         .quickPanelSearchField()
-        .padding(.top, 8)
+        .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .quickPanelBackground()
     }

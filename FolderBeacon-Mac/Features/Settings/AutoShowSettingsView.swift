@@ -15,6 +15,10 @@ struct AutoShowSettingsView: View {
             Toggle(L10n.string("Compact Mode"), isOn: $display.compactMode)
             Text(L10n.string("Show only a search bar next to the dialog. Click it or press the shortcut to open the folder list."))
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Toggle(L10n.string("Focus Search Automatically"), isOn: $display.autoFocusSearch)
+                .disabled(display.compactMode)
+            Text(L10n.string("Place the cursor in the search field when the full panel appears. When off, typing stays in the dialog until you click the search field or press the shortcut."))
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(L10n.string("App Exceptions")).font(.headline)
             if policy.exceptions.isEmpty {
                 ContentUnavailableView(L10n.string("No App Exceptions"), systemImage: "app.badge.checkmark", description: Text(L10n.string("Add apps where FolderBeacon should not appear automatically.")))

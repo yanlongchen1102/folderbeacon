@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// Frames for the quick panel in Cocoa screen coordinates (origin bottom-left).
 enum QuickPanelLayout {
-    static let fullSize = CGSize(width: 460, height: 270)
-    static let compactSize = CGSize(width: 460, height: 60)
+    static let fullSize = CGSize(width: 460, height: 210)
+    static let compactSize = CGSize(width: 460, height: 48)
     private static let gap: CGFloat = 12
 
     static func fullFrame(below dialog: CGRect, in visible: CGRect) -> CGRect {

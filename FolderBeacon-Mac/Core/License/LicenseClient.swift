@@ -22,6 +22,20 @@ enum LicenseClientError: Error, Equatable {
         }
     }
 
+    /// Fixed label for analytics; server-provided text is never included.
+    var analyticsReason: String {
+        switch self {
+        case .invalidLicense: return "invalid_license"
+        case .licenseRevoked: return "license_revoked"
+        case .licenseSuspended: return "license_suspended"
+        case .deviceLimitReached: return "device_limit_reached"
+        case .deviceNotActivated: return "device_not_activated"
+        case .rateLimited: return "rate_limited"
+        case .network: return "network"
+        case .serverError: return "server_error"
+        }
+    }
+
     @MainActor var localizedMessage: String {
         switch self {
         case .invalidLicense: return L10n.string("This license key is not valid.")

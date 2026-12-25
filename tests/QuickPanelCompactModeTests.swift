@@ -19,7 +19,7 @@ struct QuickPanelCompactModeTests {
             precondition(full.contains(compact), "The search row must stay inside the panel it opens")
             if index != 3 { precondition(!compact.intersects(dialog), "The row must not cover the dialog") }
         }
-        let open = CGRect(x: 490, y: 300, width: 460, height: 270)
+        let open = CGRect(x: 490, y: 300, width: QuickPanelLayout.fullSize.width, height: QuickPanelLayout.fullSize.height)
         precondition(QuickPanelLayout.fullFrame(from: QuickPanelLayout.compactFrame(collapsing: open), in: screen) == open)
         // Opening the row lands where the full panel appears without compact mode.
         precondition(QuickPanelLayout.fullFrame(from: QuickPanelLayout.compactFrame(for: dialogs[0], in: screen), in: screen)
@@ -29,6 +29,9 @@ struct QuickPanelCompactModeTests {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         precondition(!PanelDisplaySettings(defaults: defaults).compactMode)
+        precondition(!PanelDisplaySettings(defaults: defaults).autoFocusSearch)
+        PanelDisplaySettings(defaults: defaults).autoFocusSearch = true
+        precondition(PanelDisplaySettings(defaults: defaults).autoFocusSearch)
         PanelDisplaySettings(defaults: defaults).compactMode = true
         precondition(PanelDisplaySettings(defaults: defaults).compactMode)
         print("PASS: compact mode placement and persistence")

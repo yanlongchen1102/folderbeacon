@@ -71,7 +71,7 @@ struct QuickPanelView: View {
     var body: some View {
         ScrollViewReader { scrollProxy in
         VStack(spacing: 0) {
-            Color.clear.frame(height: 8)
+            Color.clear.frame(height: 6)
             .contentShape(Rectangle())
             .gesture(DragGesture()
                 .onChanged { movePanel($0.translation) }
@@ -109,7 +109,7 @@ struct QuickPanelView: View {
                 .help(L10n.string("Auto Show Options"))
             }
             .quickPanelSearchField()
-            .padding(.bottom, 9)
+            .padding(.bottom, 6)
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { searchFocused = true })
 
@@ -118,10 +118,10 @@ struct QuickPanelView: View {
                 if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     contextBrowser
                 } else if searchModel.isSearching && results.isEmpty {
-                    ProgressView(L10n.string("Searching folders…")).controlSize(.small).padding(.top, 32)
+                    ProgressView(L10n.string("Searching folders…")).controlSize(.small).padding(.top, 24)
                 } else if results.isEmpty {
                     ContentUnavailableView(searchModel.response.configuredRootCount == 0 ? L10n.string("Add a search folder to find folders inside it.") : L10n.format("No folders found for %@", query), systemImage: "magnifyingglass", description: Text(L10n.string("Try another folder name or path.")))
-                        .padding(.top, 52)
+                        .padding(.top, 8)
                 } else {
                     VStack(spacing: 0) {
                         resultRows(results)
@@ -189,37 +189,29 @@ struct QuickPanelView: View {
     @ViewBuilder private var contextBrowser: some View {
         if defaultResults.isEmpty {
             ContentUnavailableView(L10n.string("No folders yet"), systemImage: "folder", description: Text(L10n.string("Start typing to find a folder, or add frequently used folders to Favorites.")))
-                .padding(.top, 28)
+                .padding(.top, 8)
         } else {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 0) {
                 section(L10n.string("Finder Windows"), rows: defaultResults.filter { $0.kind == .current || $0.kind == .finder })
                 section(L10n.string("Recent"), rows: defaultResults.filter { $0.kind == .recent })
                 section(L10n.string("Favorites"), rows: defaultResults.filter { $0.kind == .favorite })
-            }.padding(.vertical, 6)
+            }.padding(.bottom, 4)
         }
     }
 
     @ViewBuilder private func section(_ title: String, rows: [FolderResult]) -> some View {
         if !rows.isEmpty {
-            Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 8)
+            Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 2)
             resultRows(rows)
         }
     }
 
     private func resultRows(_ rows: [FolderResult]) -> some View {
         ForEach(rows) { row in
-            Button { keyboardScrollTarget = nil; selectedResultID = row.id; open(row, via: "click") } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: row.kind == .favorite ? "star.fill" : "folder.fill").foregroundStyle(row.kind == .favorite ? .yellow : .accentColor).frame(width: 18)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.name).foregroundStyle(.primary).lineLimit(1)
-                        Text(row.url.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    }
-                    Spacer()
-                }.padding(.horizontal, 14).padding(.vertical, 7).contentShape(Rectangle())
-                    .background(row.id == selectedResultID ? Color.accentColor.opacity(0.32) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-            .buttonStyle(.plain).padding(.horizontal, 8).id(row.id)
+            QuickPanelFolderRow(name: row.name, path: row.url.path, isFavorite: row.kind == .favorite, isSelected: row.id == selectedResultID,
+                onSelect: { keyboardScrollTarget = nil; selectedResultID = row.id; searchFocused = true },
+                onOpen: { selectedResultID = row.id; open(row, via: "click") })
+            .padding(.horizontal, 8).id(row.id).help(row.url.path)
             .contextMenu { Button(L10n.string("Open in Finder")) { state.capturePanelEvent(.openInFinder); NSWorkspace.shared.open(row.url) }; Button(L10n.string("Copy Path")) { state.capturePanelEvent(.copyPath); NSPasteboard.general.clearContents(); NSPasteboard.general.setString(row.url.path, forType: .string) } }
         }
     }
@@ -267,6 +259,33 @@ struct QuickPanelView: View {
     }
 }
 
+struct QuickPanelFolderRow: View {
+    let name: String
+    let path: String
+    let isFavorite: Bool
+    let isSelected: Bool
+    var onSelect: () -> Void = {}
+    var onOpen: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: isFavorite ? "star.fill" : "folder.fill").foregroundStyle(isFavorite ? .yellow : .accentColor).frame(width: 18)
+            Text(name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+            Text(NSString(string: path).abbreviatingWithTildeInPath)
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                .frame(minWidth: 120, maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, 10).frame(height: 26).contentShape(Rectangle())
+        .background(isSelected ? Color.accentColor.opacity(0.32) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .onTapGesture(count: 2, perform: onOpen)
+        // Simultaneous, so selection does not wait for a possible second click.
+        .simultaneousGesture(TapGesture().onEnded(onSelect))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, onOpen)
+    }
+}
+
 // The compact row and the full panel share these so the search field does not move or restyle when opening.
 struct QuickPanelSearchIcon: View {
     var body: some View { Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(.system(size: 15, weight: .medium)) }
@@ -274,7 +293,7 @@ struct QuickPanelSearchIcon: View {
 
 extension View {
     func quickPanelSearchField() -> some View {
-        padding(.horizontal, 13).padding(.vertical, 11)
+        padding(.horizontal, 13).padding(.vertical, 7)
             .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
             .padding(.horizontal, 12)

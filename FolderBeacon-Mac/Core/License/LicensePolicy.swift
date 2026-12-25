@@ -14,6 +14,17 @@ enum LicenseState: Equatable {
         }
     }
 
+    /// Fixed label for analytics; never includes the license key.
+    var analyticsLabel: String {
+        switch self {
+        case .legacy: return "legacy"
+        case .trial: return "trial"
+        case .trialExpired: return "trial_expired"
+        case .licensed: return "licensed"
+        case .verificationRequired: return "verification_required"
+        }
+    }
+
     func trialDaysLeft(relativeTo now: Date = .now) -> Int? {
         guard case .trial(let endsAt) = self else { return nil }
         return max(0, Int(ceil(endsAt.timeIntervalSince(now) / 86_400)))

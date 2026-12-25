@@ -310,6 +310,8 @@ private struct PermissionsView: View {
 }
 
 private struct AboutView: View {
+    private var buildNumber: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
+
     var body: some View {
         VStack(spacing: 12) {
             Image("BrandMark")
@@ -319,6 +321,8 @@ private struct AboutView: View {
                 .frame(width: 88, height: 88)
                 .padding(.top, 24)
             Text("FolderBeacon").font(.title.bold())
+            Text(L10n.format("Version %@ (%@)", DeviceIdentity.appVersion, buildNumber))
+                .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             Text(L10n.string("A context-aware folder navigation tool for macOS."))
                 .foregroundStyle(.secondary)
             Link(destination: SupportContact.mailURL) {

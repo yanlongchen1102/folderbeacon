@@ -273,10 +273,8 @@ final class AppState: ObservableObject {
                 guard !Task.isCancelled, self.activeFilePanelSession?.id == session.id, self.quickPanel.isVisible else { return }
                 recentStore.record(folder)
                 log("Navigation completed")
-                // Navigation temporarily gives the Save/Open panel keyboard focus.
-                // Once the folder change has completed, return it to our search field,
-                // or get out of the way so the dialog can be confirmed in compact mode.
-                if !quickPanel.returnToCompactMode() { quickPanel.focus() }
+                // Leave keyboard focus with the Save/Open panel so it can be confirmed.
+                quickPanel.returnToCompactMode()
             } catch is CancellationError {
                 log("Navigation cancelled")
             } catch {
@@ -513,7 +511,7 @@ final class AppState: ObservableObject {
             if !self.quickPanel.isVisible {
                 self.panelTrigger = .autoDialog
                 self.refreshFinderFolders()
-                self.quickPanel.show(attachedTo: context.frame, collapsed: self.panelDisplay.compactMode)
+                self.quickPanel.show(attachedTo: context.frame, collapsed: self.panelDisplay.compactMode, activating: self.panelDisplay.autoFocusSearch)
             }
 
         }
